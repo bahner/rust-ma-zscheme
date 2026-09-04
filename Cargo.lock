@@ -119,7 +119,7 @@ checksum = "9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.4",
+ "syn 3.0.5",
 ]
 
 [[package]]
@@ -203,9 +203,9 @@ checksum = "3eaf3ede3fee6db1a4c2ee091bf8a8b4dccdc6d17f656fb07896ee72867612f2"
 
 [[package]]
 name = "libredox"
-version = "0.1.21"
+version = "0.1.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d7955dfc218a8afb29dfeffd540e3a6e96baeb94fe7138228dd7cc6937fbbf96"
+checksum = "8d8f1ea3f21fd3405dcaf6c9b5c1630af9afc422d9073ea39c5f6d6c772e08ed"
 dependencies = [
  "libc",
 ]
@@ -218,9 +218,9 @@ checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
 
 [[package]]
 name = "ma-zscheme"
-version = "0.6.0"
+version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "039f6520e476ce299980e6358de4ddaae139ae31e6e567d0dc75b06f864d5614"
+checksum = "ae3d617ba07a8f6637f70b2274a1740e279d6590a8cbcea77564671393cb52b0"
 dependencies = [
  "futures",
 ]
@@ -233,10 +233,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "ma-zscheme"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "652afb4200c9ed9e535ef9c66da755986b217297c28aefb09e086cf8a10c1694"
+dependencies = [
+ "futures",
+]
+
+[[package]]
 name = "ma-zscheme-ipfs"
 version = "0.6.0"
 dependencies = [
- "ma-zscheme 0.6.0",
+ "ma-zscheme 0.7.0 (registry+https://github.com/rust-lang/crates.io-index)",
 ]
 
 [[package]]
@@ -245,7 +254,7 @@ version = "0.6.0"
 dependencies = [
  "anyhow",
  "directories",
- "ma-zscheme 0.6.0",
+ "ma-zscheme 0.6.1",
  "serde",
  "serde_yaml",
  "tempfile",
@@ -356,7 +365,7 @@ checksum = "e7a5d71263a5a7d47b41f6b3f06ba276f10cc18b0931f1799f710578e2309348"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 3.0.4",
+ "syn 3.0.5",
 ]
 
 [[package]]
@@ -391,9 +400,9 @@ dependencies = [
 
 [[package]]
 name = "syn"
-version = "3.0.4"
+version = "3.0.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6275cddf4610d1775e6d1fe9469b2e77d0f39fd98fb7450901b821e0c53649f"
+checksum = "12df2e0110f65b775f769bb17ef989067a1d931b2eb822bd4346631eeada89f9"
 dependencies = [
  "proc-macro2",
  "quote",
