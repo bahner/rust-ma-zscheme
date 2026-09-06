@@ -6,7 +6,7 @@ dot-path config, actor messaging, and IPFS/CID loading.
 
 Runs on both **native** (tokio `LocalSet`) and **WASM** (browser event loop)
 targets without modification. The canonical host is
-[zion](https://github.com/bahner/ma-zion), the browser-based ma actor workstation.
+[operator](https://github.com/bahner/ma-operator), the browser-based ma actor workstation.
 
 ---
 

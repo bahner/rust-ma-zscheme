@@ -2,7 +2,7 @@
 
 ## Repository role
 
-This workspace owns the reusable zscheme evaluator and host contracts. Platform I/O belongs behind `ma_zscheme::SchemeCtx`; evaluator code must not depend on Zion, the native CLI, Kubo, or browser APIs.
+This workspace owns the reusable zscheme evaluator and host contracts. Platform I/O belongs behind `ma_zscheme::SchemeCtx`; evaluator code must not depend on Operator, the native CLI, Kubo, or browser APIs.
 
 ## Workspace layout
 

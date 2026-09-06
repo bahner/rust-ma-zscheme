@@ -23,7 +23,7 @@
 //! The trait has two provided methods with sensible defaults:
 //!
 //! - [`is_read_only`][DotRegistry::is_read_only] — override to protect keys
-//!   (e.g. `EgoConfig` protects `.my.identity.*`).
+//!   (e.g. `OperatorConfig` protects `.my.identity.*`).
 //! - [`resolve_target`][DotRegistry::resolve_target] — override if your alias
 //!   lookup differs from the standard `my/aliases/<name>` convention.
 //!
@@ -66,7 +66,7 @@ pub trait DotRegistry {
     /// Whether this path is read-only (writes and deletes should be rejected).
     ///
     /// Default: all paths are writable. Override in stores that protect
-    /// certain keys (e.g. `EgoConfig` protects `.my.identity.*`).
+    /// certain keys (e.g. `OperatorConfig` protects `.my.identity.*`).
     fn is_read_only(&self, _path: &str) -> bool {
         false
     }
