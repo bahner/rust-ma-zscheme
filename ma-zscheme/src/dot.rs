@@ -326,7 +326,7 @@ mod tests {
         let (target, verb, args) = parse_actor_command("did:ma:abc#room:ping", &reg).unwrap();
         assert_eq!(target, "did:ma:abc#room");
         assert_eq!(verb, "ping");
-        assert!(args.is_empty());
+        assert_eq!(args, Vec::<String>::new());
     }
 
     #[test]

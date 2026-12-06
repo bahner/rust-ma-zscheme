@@ -238,7 +238,10 @@ mod tests {
 
     #[test]
     fn list_empty_when_no_match() {
-        assert!(DotRegistry::list(&SchemeConfig::new(), "my/nonexistent").is_empty());
+        assert_eq!(
+            DotRegistry::list(&SchemeConfig::new(), "my/nonexistent"),
+            Vec::<(String, String)>::new()
+        );
     }
 
     // ── resolve_alias ─────────────────────────────────────────────────────

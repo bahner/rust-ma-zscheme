@@ -247,7 +247,10 @@ mod tests {
 
     #[test]
     fn list_empty_when_no_match() {
-        assert!(InMemoryRegistry::new().list("my/nonexistent").is_empty());
+        assert_eq!(
+            InMemoryRegistry::new().list("my/nonexistent"),
+            Vec::<(String, String)>::new()
+        );
     }
 
     // ── DotRegistry provided methods ──────────────────────────────────────
