@@ -43,7 +43,7 @@ impl SchemeConfig {
         let Ok(text) = std::fs::read_to_string(path) else {
             return Self::new();
         };
-        let map: HashMap<String, String> = serde_yaml::from_str(&text).unwrap_or_default();
+        let map: HashMap<String, String> = yaml_serde::from_str(&text).unwrap_or_default();
         Self { data: map }
     }
 
@@ -56,7 +56,7 @@ impl SchemeConfig {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let text = serde_yaml::to_string(&self.data)?;
+        let text = yaml_serde::to_string(&self.data)?;
         std::fs::write(path, text)?;
         Ok(())
     }
