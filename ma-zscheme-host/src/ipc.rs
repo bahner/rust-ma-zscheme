@@ -83,6 +83,36 @@ pub enum Request {
     Reset,
     /// Serialise the shared session environment to Scheme source.
     DumpEnv,
+    /// Report identity and runtime status.
+    Status,
+}
+
+/// Snapshot of daemon identity and runtime state, returned by
+/// [`Request::Status`].
+///
+/// The field names mirror the ma runtime's `status.json` for the fields that
+/// apply to a zscheme host. zscheme has no `/ma/ipfs/0.0.1` service and no
+/// entities, so `ipfs_publisher` is `false` and `ipfs_requests` is `0`; the
+/// runtime-specific fields (`entity_names`, `runtime`, `source`, `operator`,
+/// `process`) are omitted.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct StatusInfo {
+    /// Bare identity DID (`did:ma:<identifier>`).
+    pub did: String,
+    /// IPNS path form of the identity (`/ipns/<identifier>`).
+    pub ipns: String,
+    /// iroh endpoint identifier (hex).
+    pub endpoint_id: String,
+    /// Seconds since the daemon started.
+    pub uptime_secs: u64,
+    /// Unix start time in seconds.
+    pub started_at: u64,
+    /// Always `false`: zscheme exposes no `/ma/ipfs/0.0.1` service.
+    pub ipfs_publisher: bool,
+    /// Always `0`: zscheme serves no IPFS publish requests.
+    pub ipfs_requests: u64,
+    /// Daemon version, as reported in the hello handshake.
+    pub version: String,
 }
 
 /// Daemon → frontend.
@@ -106,6 +136,8 @@ pub enum Response {
     ResetDone,
     /// Reply to `DumpEnv`: the session environment as Scheme source.
     EnvDump { source: String },
+    /// Reply to `Status`: identity and runtime status.
+    Status(StatusInfo),
 }
 
 // ── Socket endpoint ────────────────────────────────────────────────────────

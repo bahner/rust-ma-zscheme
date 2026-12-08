@@ -12,6 +12,7 @@
 
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{anyhow, Context, Result};
 use ma_zscheme::{
@@ -26,7 +27,7 @@ use tracing::{info, warn};
 use crate::host::HostCtx;
 use crate::ipc::{
     bind_socket, connect_socket, read_frame, socket_endpoint, write_frame, IpcConfig, IpcListener,
-    IpcStream, Request, Response,
+    IpcStream, Request, Response, StatusInfo,
 };
 use crate::line::{eval_dot_line, is_dot_command_line};
 
@@ -46,6 +47,7 @@ use crate::line::{eval_dot_line, is_dot_command_line};
 /// handlers cannot be installed, or startup image access fails.
 pub async fn run(ctx: Rc<HostCtx>, cfg: IpcConfig, img: Option<PathBuf>) -> Result<()> {
     claim_socket(&cfg).await?;
+    let started_at = unix_now();
 
     if let Some(ref img_path) = img {
         if img_path.exists() {
@@ -88,7 +90,7 @@ pub async fn run(ctx: Rc<HostCtx>, cfg: IpcConfig, img: Option<PathBuf>) -> Resu
                         let stop = stop.clone();
                         let eval_lock = eval_lock.clone();
                         spawn_local(async move {
-                            if let Err(e) = handle_conn(stream, ctx, cfg, eval_lock, stop).await {
+                            if let Err(e) = handle_conn(stream, ctx, cfg, eval_lock, stop, started_at).await {
                                 warn!("connection error: {e}");
                             }
                         });
@@ -191,6 +193,7 @@ async fn handle_conn(
     cfg: IpcConfig,
     eval_lock: Rc<tokio::sync::Mutex<()>>,
     stop: Rc<Notify>,
+    started_at: u64,
 ) -> Result<()> {
     let (mut reader, mut writer) = stream.into_split();
 
@@ -239,6 +242,24 @@ async fn handle_conn(
             Request::DumpEnv => {
                 let source = dump_env_source(&get_env());
                 let _ = tx.send(Response::EnvDump { source });
+            }
+            Request::Status => {
+                let endpoint_id = ctx.endpoint.lock().await.id();
+                let did = ctx.our_did.clone();
+                let ipns = did
+                    .strip_prefix("did:ma:")
+                    .map_or_else(|| did.clone(), |id| format!("/ipns/{id}"));
+                let status = StatusInfo {
+                    did,
+                    ipns,
+                    endpoint_id,
+                    uptime_secs: unix_now().saturating_sub(started_at),
+                    started_at,
+                    ipfs_publisher: false,
+                    ipfs_requests: 0,
+                    version: cfg.version.clone(),
+                };
+                let _ = tx.send(Response::Status(status));
             }
             Request::Eval {
                 id,
@@ -334,4 +355,10 @@ pub fn format_scheme_err(e: &SchemeErr) -> String {
         } => format!("{name}: expected {expected} args, got {got}"),
         SchemeErr::ParseError(msg) => format!("parse error: {msg}"),
     }
+}
+
+fn unix_now() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
