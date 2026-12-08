@@ -266,13 +266,12 @@ where
 
 #[cfg(test)]
 mod tests {
-    use super::{
-        daemon_log_path, read_frame, socket_path, write_frame, IpcConfig, Request, Response,
-    };
+    use super::{read_frame, write_frame, Request, Response};
 
     #[cfg(unix)]
     #[test]
     fn service_names_the_socket_and_log_file() {
+        use super::{daemon_log_path, socket_path, IpcConfig};
         let cfg = IpcConfig::new("zscheme", "1.2.3");
         let socket = socket_path(&cfg).expect("socket path");
         assert!(
