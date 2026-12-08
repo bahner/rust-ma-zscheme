@@ -6,6 +6,8 @@
 //! shared [`HostCtx`]. Host-specific policy is passed in through
 //! [`BootstrapOptions`].
 
+use std::fs::{File, OpenOptions};
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
@@ -72,6 +74,10 @@ pub struct PublicationHandle {
 /// [`load_secret_bundle`], which canonicalises a legacy fractional
 /// `created_at` and persists the migrated bundle.
 ///
+/// Concurrent processes are serialised by an advisory lock on
+/// `<config>.lock`, held across config load, identity generation and bundle
+/// loading.
+///
 /// # Errors
 ///
 /// Returns an error if the config cannot be resolved, identity generation or
@@ -84,13 +90,18 @@ pub async fn bootstrap(
 ) -> Result<Bootstrapped> {
     let slug = options.slug;
 
-    let bundle_path_check = {
-        let cfg_tmp = Config::from_args(ma_args, slug)?;
-        cfg_tmp.effective_secret_bundle()?
-    };
+    // Hold an advisory identity lock across config load, first-use generation,
+    // and the legacy `created_at` migration rewrite. Concurrent daemons must
+    // not generate competing identities, and neither may observe the other's
+    // half-written config or bundle.
+    let config_path = config_path_from_args(ma_args, slug)?;
+    let identity_lock = IdentityLock::acquire(&config_path)?;
 
-    let core_config = if bundle_path_check.exists() {
-        Config::from_args(ma_args, slug)?
+    let core_config = Config::from_args(ma_args, slug)?;
+    let bundle_path = core_config.effective_secret_bundle()?;
+
+    let core_config = if bundle_path.exists() {
+        core_config
     } else {
         warn!("No {slug} identity found — generating a new one.");
         Config::gen_headless(ma_args, slug)?;
@@ -98,6 +109,7 @@ pub async fn bootstrap(
     };
 
     let mut secrets = load_secret_bundle(&core_config, options.slug)?;
+    drop(identity_lock);
     let publication_secrets = options.retain_publication.then(|| secrets.clone());
     let resolver = Arc::new(KuboDidResolver::new(core_config.kubo_rpc_url.clone()));
 
@@ -164,12 +176,16 @@ pub async fn bootstrap(
 
 /// Generate a fresh headless identity for `slug` and exit.
 ///
-/// Thin wrapper over [`ma_core::config::Config::gen_headless`].
+/// Thin wrapper over [`ma_core::config::Config::gen_headless`] that takes the
+/// same identity lock as [`bootstrap`], so it cannot race a starting daemon.
 ///
 /// # Errors
 ///
-/// Returns any error from `Config::gen_headless`.
+/// Returns an error if the config path cannot be resolved, the identity lock
+/// cannot be opened, or `Config::gen_headless` fails.
 pub fn gen_headless(ma_args: &MaArgs, slug: &'static str) -> Result<()> {
+    let config_path = config_path_from_args(ma_args, slug)?;
+    let _identity_lock = IdentityLock::acquire(&config_path)?;
     Ok(Config::gen_headless(ma_args, slug)?)
 }
 
@@ -214,6 +230,75 @@ pub fn spawn_periodic_did_publish(handle: PublicationHandle) {
     });
 }
 
+// ── Identity lock ──────────────────────────────────────────────────────────
+
+/// Serialise identity bootstrap across processes for one config file.
+///
+/// An exclusive advisory lock is held on `<config>.lock` while the config is
+/// read, a missing identity is generated, and the bundle is loaded (including
+/// the migration rewrite). The OS releases the lock when the holder exits, so
+/// a crashed daemon cannot leave a stale lock behind. The lock file itself is
+/// deliberately left on disk; deleting it would break mutual exclusion for a
+/// process that still holds it open.
+struct IdentityLock {
+    _file: File,
+}
+
+impl IdentityLock {
+    /// Block until this process holds the identity lock for `config_path`.
+    ///
+    /// Returns `Ok(None)` when the lock file cannot be created — for example a
+    /// read-only config directory — and bootstrap continues unserialised rather
+    /// than refusing to start.
+    fn acquire(config_path: &Path) -> Result<Option<Self>> {
+        let lock_path = identity_lock_path(config_path);
+        if let Some(parent) = lock_path.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("cannot create {}", parent.display()))?;
+        }
+        let file = match OpenOptions::new()
+            .create(true)
+            .read(true)
+            .write(true)
+            .truncate(false)
+            .open(&lock_path)
+        {
+            Ok(file) => file,
+            Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied => {
+                warn!(
+                    path = %lock_path.display(),
+                    error = %error,
+                    "cannot create identity lock — continuing without it"
+                );
+                return Ok(None);
+            }
+            Err(error) => {
+                return Err(error)
+                    .with_context(|| format!("cannot open identity lock {}", lock_path.display()));
+            }
+        };
+        file.lock()
+            .with_context(|| format!("cannot lock {}", lock_path.display()))?;
+        Ok(Some(Self { _file: file }))
+    }
+}
+
+/// `<config>.lock`, e.g. `zscheme.yaml.lock`.
+fn identity_lock_path(config_path: &Path) -> PathBuf {
+    let mut path = config_path.as_os_str().to_owned();
+    path.push(".lock");
+    PathBuf::from(path)
+}
+
+/// Resolve the config path selected by CLI flags, before any YAML is read.
+fn config_path_from_args(ma_args: &MaArgs, default_slug: &str) -> Result<PathBuf> {
+    if let Some(ref path) = ma_args.config {
+        return Ok(path.clone());
+    }
+    let slug = ma_args.slug.as_deref().unwrap_or(default_slug);
+    Ok(ma_core::config::default_config_path(slug)?)
+}
+
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 /// Load and migrate the secret bundle for `config`.
@@ -232,11 +317,25 @@ pub fn load_secret_bundle(config: &Config, slug: &str) -> Result<SecretBundle> {
         )
     })?;
     let bundle_path = config.effective_secret_bundle()?;
-    let mut bundle = SecretBundle::load(&bundle_path, passphrase).with_context(|| {
-        format!(
-            "failed to load secret bundle from {}",
-            bundle_path.display()
-        )
+    let mut bundle = SecretBundle::load(&bundle_path, passphrase).map_err(|error| {
+        if matches!(
+            &error,
+            ma_core::Error::Secrets(message) if message.contains("'did_encryption'")
+        ) {
+            anyhow!(
+                "failed to load secret bundle from {}: {error}\n\
+                 hint: bundles written by ma-core 0.16 or earlier carry a 32-byte \
+                 did_encryption key; ma-core 0.17+ requires a 64-byte ML-KEM-768 seed and \
+                 cannot read them. The identity cannot be migrated; move the bundle aside \
+                 to generate a new one.",
+                bundle_path.display()
+            )
+        } else {
+            anyhow::Error::new(error).context(format!(
+                "failed to load secret bundle from {}",
+                bundle_path.display()
+            ))
+        }
     })?;
     let canonical_created_at = canonicalise_created_at(&bundle.created_at)?;
     if canonical_created_at != bundle.created_at {
@@ -348,7 +447,8 @@ fn today_utc() -> Date {
 
 #[cfg(test)]
 mod tests {
-    use super::{canonicalise_created_at, daily_did_pin_name};
+    use super::{canonicalise_created_at, daily_did_pin_name, identity_lock_path, IdentityLock};
+    use std::fs::File;
     use time::{Date, Month};
 
     #[test]
@@ -367,5 +467,35 @@ mod tests {
             daily_did_pin_name("ma-zscheme", "zscheme", "did:ma:test", date),
             format!("ma-zscheme-zscheme-{}-2026-07-19", &digest[..16])
         );
+    }
+
+    #[test]
+    fn identity_lock_serialises_competing_handles() {
+        let dir =
+            std::env::temp_dir().join(format!("ma-zscheme-identity-lock-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let config = dir.join("zscheme.yaml");
+
+        let held = IdentityLock::acquire(&config)
+            .expect("acquire identity lock")
+            .expect("lock file is writable");
+        {
+            let probe = File::open(identity_lock_path(&config)).expect("open lock file");
+            assert!(
+                probe.try_lock().is_err(),
+                "a second handle must not hold the identity lock"
+            );
+        }
+
+        drop(held);
+        {
+            let probe = File::open(identity_lock_path(&config)).expect("open lock file");
+            assert!(
+                probe.try_lock().is_ok(),
+                "dropping the guard must release the identity lock"
+            );
+        }
+
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

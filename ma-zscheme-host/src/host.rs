@@ -91,6 +91,14 @@ impl HostCtx {
         *self.display_sink.borrow_mut() = sink;
     }
 
+    /// Write config changes through to the registry's durable storage.
+    fn persist_config(&self) -> Result<(), SchemeErr> {
+        self.config
+            .borrow()
+            .persist()
+            .map_err(|error| SchemeErr::MaError(format!("cannot save config: {error}")))
+    }
+
     fn sender_url(&self, fragment: &str) -> Result<String, String> {
         let did = Did::try_from(self.our_did.as_str()).map_err(|error| error.to_string())?;
         did.with_fragment(fragment)
@@ -180,10 +188,12 @@ impl SchemeCtx for HostCtx {
             }
             DotOp::Set(val) => {
                 self.config.borrow_mut().set(&path, &val);
+                self.persist_config()?;
                 Ok(SchemeVal::Nil)
             }
             DotOp::Delete => {
                 self.config.borrow_mut().delete_subtree(&path);
+                self.persist_config()?;
                 Ok(SchemeVal::Nil)
             }
             DotOp::Meta { verb, args } => {
