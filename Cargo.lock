@@ -2037,7 +2037,7 @@ dependencies = [
 
 [[package]]
 name = "ma-zscheme"
-version = "0.7.2"
+version = "0.7.3"
 dependencies = [
  "async-trait",
  "ciborium",
@@ -2056,7 +2056,7 @@ dependencies = [
  "futures",
  "getrandom 0.3.4",
  "ma-core",
- "ma-zscheme 0.7.2",
+ "ma-zscheme 0.7.3",
  "serde",
  "time",
  "tokio",
