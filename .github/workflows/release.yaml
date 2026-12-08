@@ -6,6 +6,7 @@ on:
     tags:
       - "v*"
       - "ma-zscheme-v*"
+      - "ma-zscheme-host-v*"
       - "ma-zscheme-yaml-v*"
       - "ma-zscheme-ipfs-v*"
   workflow_dispatch:
@@ -21,6 +22,7 @@ on:
         options:
           - all
           - ma-zscheme
+          - ma-zscheme-host
           - ma-zscheme-yaml
           - ma-zscheme-ipfs
 
@@ -115,6 +117,7 @@ jobs:
           if [[ -z "$crate" ]]; then
             case "$tag" in
               ma-zscheme-v*) crate="ma-zscheme" ;;
+              ma-zscheme-host-v*) crate="ma-zscheme-host" ;;
               ma-zscheme-yaml-v*) crate="ma-zscheme-yaml" ;;
               ma-zscheme-ipfs-v*) crate="ma-zscheme-ipfs" ;;
               v*) crate="all" ;;
@@ -122,7 +125,7 @@ jobs:
           fi
 
           if [[ -z "$crate" || "$crate" == "all" ]]; then
-            echo 'names=ma-zscheme ma-zscheme-yaml ma-zscheme-ipfs' >> "$GITHUB_OUTPUT"
+            echo 'names=ma-zscheme ma-zscheme-host ma-zscheme-yaml ma-zscheme-ipfs' >> "$GITHUB_OUTPUT"
           else
             echo "names=$crate" >> "$GITHUB_OUTPUT"
           fi

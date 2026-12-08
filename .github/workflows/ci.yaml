@@ -6,6 +6,7 @@ on:
     tags:
       - "v*"
       - "ma-zscheme-v*"
+      - "ma-zscheme-host-v*"
       - "ma-zscheme-yaml-v*"
       - "ma-zscheme-ipfs-v*"
   pull_request:
@@ -39,12 +40,24 @@ jobs:
         if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
 
+      - name: Select test scope
+        id: scope
+        shell: bash
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            ma-zscheme-v*)      echo "args=-p ma-zscheme" >> "$GITHUB_OUTPUT" ;;
+            ma-zscheme-host-v*) echo "args=-p ma-zscheme-host" >> "$GITHUB_OUTPUT" ;;
+            ma-zscheme-yaml-v*) echo "args=-p ma-zscheme-yaml" >> "$GITHUB_OUTPUT" ;;
+            ma-zscheme-ipfs-v*) echo "args=-p ma-zscheme-ipfs" >> "$GITHUB_OUTPUT" ;;
+            *)                  echo "args=--workspace" >> "$GITHUB_OUTPUT" ;;
+          esac
+
       - name: Run tests
-        run: cargo test --workspace --all-features --target ${{ matrix.target }}
+        run: cargo test ${{ steps.scope.outputs.args }} --all-features --target ${{ matrix.target }}
 
       - name: Run clippy
         run: >
-          cargo clippy --workspace --all-targets --all-features
+          cargo clippy ${{ steps.scope.outputs.args }} --all-targets --all-features
           --target ${{ matrix.target }}
           -- -W clippy::pedantic -D warnings
 
@@ -69,5 +82,18 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install stable --component rustfmt
 
+      - name: Select format scope
+        id: scope
+        shell: bash
+        run: |
+          case "${GITHUB_REF_NAME}" in
+            ma-zscheme-v*)      args="-p ma-zscheme" ;;
+            ma-zscheme-host-v*) args="-p ma-zscheme-host" ;;
+            ma-zscheme-yaml-v*) args="-p ma-zscheme-yaml" ;;
+            ma-zscheme-ipfs-v*) args="-p ma-zscheme-ipfs" ;;
+            *)                  args="--all" ;;
+          esac
+          echo "args=$args" >> "$GITHUB_OUTPUT"
+
       - name: Check formatting
-        run: cargo fmt --all -- --check
+        run: cargo fmt ${{ steps.scope.outputs.args }} -- --check
