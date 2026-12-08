@@ -2029,8 +2029,9 @@ dependencies = [
 [[package]]
 name = "ma-zscheme"
 version = "0.7.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "642e710f77f29243250c6f89c1e078c995d1a72804bf3ddbc57bff7472f4d6f2"
 dependencies = [
- "async-trait",
  "ciborium",
  "futures",
  "ma-core",
@@ -2038,10 +2039,9 @@ dependencies = [
 
 [[package]]
 name = "ma-zscheme"
-version = "0.7.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "642e710f77f29243250c6f89c1e078c995d1a72804bf3ddbc57bff7472f4d6f2"
+version = "0.7.4"
 dependencies = [
+ "async-trait",
  "ciborium",
  "futures",
  "ma-core",
@@ -2058,7 +2058,7 @@ dependencies = [
  "futures",
  "getrandom 0.3.4",
  "ma-core",
- "ma-zscheme 0.7.3 (registry+https://github.com/rust-lang/crates.io-index)",
+ "ma-zscheme 0.7.3",
  "serde",
  "time",
  "tokio",
@@ -2070,7 +2070,7 @@ dependencies = [
 name = "ma-zscheme-ipfs"
 version = "0.6.0"
 dependencies = [
- "ma-zscheme 0.7.3 (registry+https://github.com/rust-lang/crates.io-index)",
+ "ma-zscheme 0.7.3",
 ]
 
 [[package]]
@@ -2079,7 +2079,7 @@ version = "0.6.3"
 dependencies = [
  "anyhow",
  "directories 5.0.1",
- "ma-zscheme 0.7.3 (registry+https://github.com/rust-lang/crates.io-index)",
+ "ma-zscheme 0.7.3",
  "serde",
  "tempfile",
  "yaml_serde",
