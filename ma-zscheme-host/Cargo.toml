@@ -15,7 +15,7 @@ directories = "6"
 futures = "0.3"
 getrandom = "0.3"
 ma-core = { version = "^0.17.2", default-features = false, features = ["config", "iroh", "kubo"] }
-ma-zscheme = "0.7.3"
+ma-zscheme = "0.7.4"
 serde = { version = "1", features = ["derive"] }
 time = { version = "0.3", features = ["formatting", "parsing"] }
 tokio = { version = "1", features = ["macros", "rt", "sync", "time", "net", "io-util", "signal"] }

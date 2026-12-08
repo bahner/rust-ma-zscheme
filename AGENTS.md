@@ -100,4 +100,17 @@ Inside Scheme parentheses, source uses hash-dot syntax exclusively for local pat
 
 ## Multi-repository development
 
-Consumers use published semver dependencies. Do not commit cross-repository path dependencies. Before matching patch releases are published, validate consumers with Cargo `--config patch.crates-io.<crate>.path=...`; keep lockfiles on registry sources afterwards.
+All dependencies, including between crates in this workspace, are published
+semver dependencies from crates.io. Never commit path dependencies: a local
+path makes it ambiguous which version was tested, and CI would build against
+unpublished code.
+
+Release in dependency order: publish `ma-zscheme` before updating
+`ma-zscheme-host`, `ma-zscheme-yaml`, or `ma-zscheme-ipfs` to require the new
+version. To validate unreleased cross-crate changes locally, use a temporary
+Cargo `--config patch.crates-io.<crate>.path=...` override; leave `Cargo.toml`
+and `Cargo.lock` on registry sources.
+
+CI tests only the crate named by a release tag (`<crate>-vX.Y.Z`). Branch and
+pull-request runs test the workspace. A tag that does not name a crate fails
+the workflow rather than falling back to a workspace or all-crate build.

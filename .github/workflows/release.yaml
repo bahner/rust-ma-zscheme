@@ -120,11 +120,14 @@ jobs:
               ma-zscheme-host-v*) crate="ma-zscheme-host" ;;
               ma-zscheme-yaml-v*) crate="ma-zscheme-yaml" ;;
               ma-zscheme-ipfs-v*) crate="ma-zscheme-ipfs" ;;
-              v*) crate="all" ;;
+              *)
+                echo "::error::release tags must be named <crate>-vX.Y.Z"
+                exit 1
+                ;;
             esac
           fi
 
-          if [[ -z "$crate" || "$crate" == "all" ]]; then
+          if [[ "$crate" == "all" ]]; then
             echo 'names=ma-zscheme ma-zscheme-host ma-zscheme-yaml ma-zscheme-ipfs' >> "$GITHUB_OUTPUT"
           else
             echo "names=$crate" >> "$GITHUB_OUTPUT"

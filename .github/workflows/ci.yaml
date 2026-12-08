@@ -44,12 +44,20 @@ jobs:
         id: scope
         shell: bash
         run: |
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            echo "args=--workspace" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           case "${GITHUB_REF_NAME}" in
             ma-zscheme-v*)      echo "args=-p ma-zscheme" >> "$GITHUB_OUTPUT" ;;
             ma-zscheme-host-v*) echo "args=-p ma-zscheme-host" >> "$GITHUB_OUTPUT" ;;
             ma-zscheme-yaml-v*) echo "args=-p ma-zscheme-yaml" >> "$GITHUB_OUTPUT" ;;
             ma-zscheme-ipfs-v*) echo "args=-p ma-zscheme-ipfs" >> "$GITHUB_OUTPUT" ;;
-            *)                  echo "args=--workspace" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::release tags must be named <crate>-vX.Y.Z"
+              exit 1
+              ;;
           esac
 
       - name: Run tests
@@ -62,8 +70,9 @@ jobs:
           -- -W clippy::pedantic -D warnings
 
   wasm:
-    # Only ma-zscheme (the core evaluator) targets wasm32.
-    # ma-zscheme-yaml uses file I/O; ma-zscheme-ipfs uses todo!().
+    # Only ma-zscheme (the core evaluator) targets wasm32. Skip this job for
+    # other crate releases instead of building an irrelevant member.
+    if: github.ref_type != 'tag' || startsWith(github.ref_name, 'ma-zscheme-v')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -86,12 +95,20 @@ jobs:
         id: scope
         shell: bash
         run: |
+          if [[ "${GITHUB_REF_TYPE}" != "tag" ]]; then
+            echo "args=--all" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           case "${GITHUB_REF_NAME}" in
             ma-zscheme-v*)      args="-p ma-zscheme" ;;
             ma-zscheme-host-v*) args="-p ma-zscheme-host" ;;
             ma-zscheme-yaml-v*) args="-p ma-zscheme-yaml" ;;
             ma-zscheme-ipfs-v*) args="-p ma-zscheme-ipfs" ;;
-            *)                  args="--all" ;;
+            *)
+              echo "::error::release tags must be named <crate>-vX.Y.Z"
+              exit 1
+              ;;
           esac
           echo "args=$args" >> "$GITHUB_OUTPUT"
 

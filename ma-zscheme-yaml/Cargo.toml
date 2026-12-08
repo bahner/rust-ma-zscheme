@@ -10,7 +10,7 @@ keywords = ["scheme", "config", "yaml", "actor"]
 
 [dependencies]
 anyhow = "1"
-ma-zscheme = "0.7"
+ma-zscheme = "0.7.4"
 directories = "5"
 serde = { version = "1", features = ["derive"] }
 yaml_serde = "0.10"
