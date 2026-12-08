@@ -12,7 +12,7 @@ categories = ["compilers", "wasm", "no-std"]
 [dependencies]
 ciborium = "0.2"
 futures = "0.3"
-ma-core = { version = "^0.17", default-features = false }
+ma-core = { version = "^0.17.2", default-features = false }
 
 [dev-dependencies]
 async-trait = "0.1"

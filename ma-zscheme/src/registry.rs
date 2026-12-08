@@ -20,12 +20,15 @@
 //!
 //! # Extension points
 //!
-//! The trait has two provided methods with sensible defaults:
+//! The trait's provided methods have sensible defaults. The main extension
+//! points are:
 //!
 //! - [`is_read_only`][DotRegistry::is_read_only] — override to protect keys
 //!   (e.g. `OperatorConfig` protects `.my.identity.*`).
 //! - [`resolve_target`][DotRegistry::resolve_target] — override if your alias
 //!   lookup differs from the standard `my/aliases/<name>` convention.
+//! - [`persist`][DotRegistry::persist] — override to write through to durable
+//!   storage after a host applies a set or delete.
 //!
 //! Future registry implementations may include an IPFS-backed store
 //! (e.g. `IpfsRegistry`) or a database-backed store.
@@ -69,6 +72,19 @@ pub trait DotRegistry {
     /// certain keys (e.g. `OperatorConfig` protects `.my.identity.*`).
     fn is_read_only(&self, _path: &str) -> bool {
         false
+    }
+
+    /// Persist any pending changes to durable storage.
+    ///
+    /// Hosts call this after applying a set or delete so file-backed stores
+    /// can write through. The default is a no-op; in-memory stores have
+    /// nothing to persist.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Err` if the backend cannot write its data.
+    fn persist(&self) -> Result<(), String> {
+        Ok(())
     }
 
     /// Resolve an actor target such as `@alias#fragment` or

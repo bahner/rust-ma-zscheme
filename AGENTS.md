@@ -12,6 +12,7 @@ and has no `[package]`. Every published crate lives in a member directory:
 | Crate | Directory | crates.io package |
 |---|---|---|
 | Scheme evaluator and host contracts | `ma-zscheme/` | `ma-zscheme` |
+| Native host, bootstrap, daemon/IPC | `ma-zscheme-host/` | `ma-zscheme-host` |
 | YAML mapping extensions | `ma-zscheme-yaml/` | `ma-zscheme-yaml` |
 | IPFS/IPLD helpers | `ma-zscheme-ipfs/` | `ma-zscheme-ipfs` |
 
@@ -37,6 +38,22 @@ else silently misses the published crate.
 - Crate source lives only in member directories — see "Workspace layout".
   Never create or edit a root-level `src/`; it is orphaned code that is
   never compiled, tested, or published.
+
+## Identity bootstrap and locking
+
+`ma-zscheme-host::bootstrap` owns native identity creation, bundle migration
+and DID publication. Hold the advisory lock on `<config>.lock`
+(`IdentityLock` in `bootstrap.rs`) across config load, first-use generation and
+the bundle migration rewrite: concurrent daemons must never generate competing
+identities or observe half-written files. `gen_headless`
+(`--gen-headless-config`) takes the same lock.
+
+ma-core's `write_secure` truncates in place, so this lock is what keeps
+concurrent zscheme processes from corrupting one another's config or bundle.
+It does not protect against a different program writing the same path. A
+bundle written by ma-core 0.16 or earlier (32-byte `did_encryption`) cannot be
+read by ma-core 0.17+ (64-byte ML-KEM-768 seed); `load_secret_bundle` reports
+that case with a migration hint rather than a bare length error.
 
 ## Content access contract
 
