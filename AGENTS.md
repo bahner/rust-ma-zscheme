@@ -49,6 +49,25 @@ Content references are literal data unless an explicit primitive consumes them:
 
 `ipfs-get` and `ipfs-cat` may also consume supported IPNS/IPLD paths. Never make a bare path, parenthesised path, config setter, or command splice fetch content implicitly. Byte values are opaque: do not stringify or splice them into terminal commands.
 
+## Signed statements
+
+Two host-backed primitives issue and check portable statements:
+
+- `(sign value)` returns `SchemeVal::Bytes` holding a tagged `COSE_Sign1`.
+  A `SchemeVal::Bytes` argument is signed as-is; any other value is CBOR-encoded
+  first. The host chooses the signer and the payload issuer; the primitive has
+  no key or issuer argument.
+- `(verify signed-bytes)` returns `SchemeVal::Map {issuer, data}`, where `data`
+  is `SchemeVal::Bytes`. The host resolves the signer and enforces the issuer
+  binding.
+
+Hosts implement `SchemeCtx::sign` and `SchemeCtx::verify`; both default to a
+fail-closed error. `VerifiedCose { issuer, data }` is the host-side result type.
+Only the outer object is verified. A nested `COSE_Sign1` is ordinary data, so
+signing an already-signed value nests it and forms an attestation chain without
+a separate protocol. Verification is always explicit; no primitive chain-
+verifies and no host should verify incoming actor content automatically.
+
 ## Local path syntax
 
 Inside Scheme parentheses, source uses hash-dot syntax exclusively for local paths: `#.my.path`. Bare dot paths must remain rejected as Scheme list heads. This restriction does not alter a host application's terminal command grammar outside Scheme expressions. `SchemeCtx::eval_dot` receives the normalised path without the leading `#`.

@@ -1,8 +1,8 @@
 [package]
 name = "ma-zscheme"
-version = "0.7.0"
+version = "0.7.2"
 edition = "2021"
-rust-version = "1.82"
+rust-version = "1.99"
 description = "Scheme evaluator for the ma actor network — parser, evaluator, and SchemeCtx host trait"
 license = "MIT"
 repository = "https://github.com/bahner/rust-ma-zscheme"
@@ -10,4 +10,9 @@ keywords = ["scheme", "interpreter", "ipfs", "actor", "wasm"]
 categories = ["compilers", "wasm", "no-std"]
 
 [dependencies]
+ciborium = "0.2"
 futures = "0.3"
+ma-core = { version = "^0.17", default-features = false }
+
+[dev-dependencies]
+async-trait = "0.1"

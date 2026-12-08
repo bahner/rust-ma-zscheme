@@ -1,4 +1,4 @@
-SUBDIRS = ma-zscheme ma-zscheme-yaml ma-zscheme-ipfs
+SUBDIRS = ma-zscheme ma-zscheme-host ma-zscheme-yaml ma-zscheme-ipfs
 
 .PHONY: build check test doc lint fmt fmt-check clean distclean
 

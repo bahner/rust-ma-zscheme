@@ -734,6 +734,8 @@ fn is_builtin(name: &str) -> bool {
             | "ipfs-cat"
             | "ipfs-get"
             | "ipfs-name-resolve"
+            | "sign"
+            | "verify"
             | "cadr"
             | "caddr"
             | "cadddr"
@@ -1327,7 +1329,7 @@ fn apply_builtin(
                 Ok(SchemeVal::Bool(matches!(&args[0], SchemeVal::Map(_))))
             }
             "make-map" => {
-                if args.len() % 2 != 0 {
+                if !args.len().is_multiple_of(2) {
                     return Err(SchemeErr::Runtime(format!(
                         "make-map: expected an even number of key/value arguments, got {}",
                         args.len()
@@ -1785,6 +1787,27 @@ fn apply_builtin(
                     .map(SchemeVal::Bytes)
                     .map_err(SchemeErr::MaError)
             }
+            "sign" => {
+                arity("sign", &args, 1)?;
+                ctx.sign(&args[0])
+                    .await
+                    .map(SchemeVal::Bytes)
+                    .map_err(SchemeErr::MaError)
+            }
+            "verify" => {
+                arity("verify", &args, 1)?;
+                let SchemeVal::Bytes(signed) = &args[0] else {
+                    return Err(SchemeErr::MaError(format!(
+                        "verify: expected a signed byte string, found {}",
+                        args[0].display()
+                    )));
+                };
+                let verified = ctx.verify(signed).await.map_err(SchemeErr::MaError)?;
+                let mut map = BTreeMap::new();
+                map.insert("issuer".to_string(), SchemeVal::Str(verified.issuer));
+                map.insert("data".to_string(), SchemeVal::Bytes(verified.data));
+                Ok(SchemeVal::Map(map))
+            }
             "ipfs-name-resolve" => {
                 arity("ipfs-name-resolve", &args, 1)?;
                 let path = str_arg(&args[0], "ipfs-name-resolve")?;
@@ -2166,6 +2189,8 @@ mod tests {
         fetch_source: RefCell<Option<String>>,
         resolved_ipns_paths: RefCell<Vec<String>>,
         random_bytes: RefCell<Option<Result<Vec<u8>, String>>>,
+        sign_result: RefCell<Option<Result<Vec<u8>, String>>>,
+        verify_result: RefCell<Option<Result<crate::host::VerifiedCose, String>>>,
     }
 
     impl SchemeCtx for TestCtx {
@@ -2188,6 +2213,28 @@ mod tests {
                 .borrow_mut()
                 .take()
                 .unwrap_or_else(|| Err("no random bytes in tests".to_string()))
+        }
+        fn sign<'a>(
+            &'a self,
+            _value: &'a SchemeVal,
+        ) -> LocalBoxFuture<'a, Result<Vec<u8>, String>> {
+            let result = self
+                .sign_result
+                .borrow_mut()
+                .take()
+                .unwrap_or_else(|| Err("no signing in tests".to_string()));
+            Box::pin(async move { result })
+        }
+        fn verify<'a>(
+            &'a self,
+            _signed: &'a [u8],
+        ) -> LocalBoxFuture<'a, Result<crate::host::VerifiedCose, String>> {
+            let result = self
+                .verify_result
+                .borrow_mut()
+                .take()
+                .unwrap_or_else(|| Err("no verification in tests".to_string()));
+            Box::pin(async move { result })
         }
         fn fetch_path<'a>(&'a self, path: &'a str) -> LocalBoxFuture<'a, Result<String, String>> {
             self.fetch_paths.borrow_mut().push(path.to_string());
@@ -3009,6 +3056,39 @@ mod tests {
         assert!(run_res("(random -1)").is_err());
         assert!(run_res("(random 1.5)").is_err());
         assert!(run_res("(random 1 2)").is_err());
+    }
+
+    #[test]
+    fn sign_calls_host_and_returns_bytes() {
+        let ctx = Rc::new(TestCtx::default());
+        ctx.sign_result.replace(Some(Ok(vec![1, 2, 3])));
+        let result = run_with_ctx("(sign \"hello\")", ctx).unwrap();
+        assert!(matches!(result, SchemeVal::Bytes(bytes) if bytes == vec![1, 2, 3]));
+    }
+
+    #[test]
+    fn verify_maps_host_result_to_issuer_and_data() {
+        let ctx = Rc::new(TestCtx::default());
+        ctx.verify_result
+            .replace(Some(Ok(crate::host::VerifiedCose {
+                issuer: "did:ma:alice".to_string(),
+                data: vec![9, 8],
+            })));
+        let result = run_with_ctx("(verify (ipfs-get #/ipfs/bafytest))", ctx).unwrap();
+        let SchemeVal::Map(map) = result else {
+            panic!("expected a map");
+        };
+        assert!(matches!(map.get("issuer"), Some(SchemeVal::Str(s)) if s == "did:ma:alice"));
+        assert!(matches!(map.get("data"), Some(SchemeVal::Bytes(b)) if b == &vec![9, 8]));
+    }
+
+    #[test]
+    fn verify_requires_bytes() {
+        let ctx = Rc::new(TestCtx::default());
+        assert!(matches!(
+            run_with_ctx("(verify \"not bytes\")", ctx),
+            Err(SchemeErr::MaError(error)) if error.contains("expected a signed byte string")
+        ));
     }
 
     #[test]

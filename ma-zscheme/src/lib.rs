@@ -24,19 +24,27 @@
 //! let result = eval_source("(+ 1 2)", ctx).await?;
 //! ```
 
+pub mod cbor;
+pub mod cose;
 pub mod dot;
 pub mod dump;
 pub mod eval;
 pub mod host;
+pub mod message;
 pub mod parser;
 pub mod registry;
+pub mod term;
 pub mod value;
 
+pub use cbor::{decode_reply, value_from_cbor, value_to_cbor};
+pub use cose::{sign_value, verify_value};
 pub use dot::{is_link_value, parse_actor_command, parse_dot_command, DotOp};
 pub use dump::dump_env_source;
 pub use eval::{eval, eval_str, SchemeErr};
-pub use host::{Ctx, SchemeCtx};
+pub use host::{Ctx, SchemeCtx, VerifiedCose};
+pub use message::{build_actor_message, build_text_message};
 pub use registry::{DotRegistry, InMemoryRegistry};
+pub use term::{encode_actor, normalize_actor};
 pub use value::{Env, SchemeVal};
 
 use std::cell::RefCell;

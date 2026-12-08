@@ -1,5 +1,5 @@
 [workspace]
-members = ["ma-zscheme", "ma-zscheme-yaml", "ma-zscheme-ipfs"]
+members = ["ma-zscheme", "ma-zscheme-host", "ma-zscheme-yaml", "ma-zscheme-ipfs"]
 resolver = "2"
 
 [workspace.metadata.release]

@@ -115,6 +115,19 @@ the evaluator:
 IPLD paths but fails if the fetched bytes are not valid UTF-8. Byte values are
 not command-spliceable or implicitly converted to strings.
 
+Signed statements are host-backed:
+
+| Form | Result |
+|------|--------|
+| `(sign value)` | tagged `COSE_Sign1` bytes |
+| `(verify signed-bytes)` | `{issuer, data}` map |
+
+`sign` signs a `bytes` value as-is and CBOR-encodes any other value. The host
+chooses the signer and the payload issuer; there is no key or issuer argument.
+`verify` checks only the outer object and returns the verified `data` as bytes.
+A signed object is ordinary data, so signing it again nests it and forms an
+attestation chain. Verification is explicit and never automatic.
+
 ---
 
 ## ma primitives

@@ -12,6 +12,15 @@ use futures::{channel::oneshot, future::LocalBoxFuture};
 use crate::eval::SchemeErr;
 use crate::value::SchemeVal;
 
+/// A COSE object verified by the host.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedCose {
+    /// The entity the host attests signed the object.
+    pub issuer: String,
+    /// The signed inner data bytes.
+    pub data: Vec<u8>,
+}
+
 /// Host interface threaded through every recursive eval call.
 pub trait SchemeCtx {
     // ── Synchronous methods ───────────────────────────────────────────────
@@ -53,6 +62,20 @@ pub trait SchemeCtx {
     /// Returns `Err` when the host cannot provide secure random bytes.
     fn random_bytes(&self, _len: usize) -> Result<Vec<u8>, String> {
         Err("secure random bytes are not supported by this host".to_string())
+    }
+
+    /// Sign a Scheme value with the host's identity key.
+    ///
+    /// Hosts should sign `SchemeVal::Bytes` as-is and CBOR-encode other values
+    /// before signing. The returned bytes are a tagged `COSE_Sign1` object.
+    fn sign<'a>(&'a self, _value: &'a SchemeVal) -> LocalBoxFuture<'a, Result<Vec<u8>, String>> {
+        Box::pin(async { Err("object signing is not supported by this host".to_string()) })
+    }
+
+    /// Verify a tagged or untagged `COSE_Sign1` object and return its issuer and
+    /// inner data. Hosts resolve the signer DID and enforce the issuer binding.
+    fn verify<'a>(&'a self, _signed: &'a [u8]) -> LocalBoxFuture<'a, Result<VerifiedCose, String>> {
+        Box::pin(async { Err("object verification is not supported by this host".to_string()) })
     }
 
     // ── Asynchronous methods ──────────────────────────────────────────────
