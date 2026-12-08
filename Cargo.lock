@@ -2075,7 +2075,7 @@ dependencies = [
 
 [[package]]
 name = "ma-zscheme-yaml"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "anyhow",
  "directories 5.0.1",
