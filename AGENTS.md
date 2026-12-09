@@ -96,6 +96,10 @@ Inside Scheme parentheses, source uses hash-dot syntax exclusively for local pat
   Hosts must use a cryptographically secure source and must fail rather than
   substitute deterministic or presentation-grade randomness.
 - Hosts must preserve `SchemeVal::Bytes` as CBOR byte strings and string-keyed `SchemeVal::Map` values as CBOR maps.
+- The native host exposes `.my.identity.did` as the daemon's own bare DID. The
+  whole `.my.identity.*` subtree is host-owned and read-only; it must never be
+  written through to the profile registry, so shared zscheme libraries can read
+  the local DID on every host without a separate sandbox escape.
 - IPNS name resolution belongs in `ma_core::IpfsGatewayResolver`; hosts call it instead of implementing gateway selection or response parsing themselves.
 
 ## Multi-repository development

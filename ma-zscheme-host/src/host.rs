@@ -161,12 +161,38 @@ impl HostCtx {
 
 // ── SchemeCtx implementation ───────────────────────────────────────────────
 
+/// Resolve a host-owned `.my.identity.*` path.
+///
+/// The identity is session state owned by the daemon, not profile data: only
+/// the bare DID is exposed, and the subtree is read-only. This mirrors
+/// Operator's `.my.identity.*` contract so the shared avatar layer can read
+/// `.my.identity.did` on either host.
+fn eval_identity_path(our_did: &str, path: &str, op: &DotOp) -> Result<SchemeVal, SchemeErr> {
+    let display = path.replace('/', ".");
+    match op {
+        DotOp::Get if path == "my/identity/did" => Ok(SchemeVal::Str(our_did.to_string())),
+        DotOp::Get if path == "my/identity" => Ok(SchemeVal::List(vec![SchemeVal::Str(
+            ".my.identity.did".to_string(),
+        )])),
+        DotOp::Get => Err(SchemeErr::MaError(format!("no value at .{display}"))),
+        DotOp::Set(_) | DotOp::Delete | DotOp::Meta { .. } => Err(SchemeErr::MaError(format!(
+            ".{display} is read-only: identity is owned by the host"
+        ))),
+    }
+}
+
 impl SchemeCtx for HostCtx {
     // ── Sync ─────────────────────────────────────────────────────────────
 
     fn eval_dot(&self, command: &str) -> Result<SchemeVal, SchemeErr> {
         let (path, op) = parse_dot_command(command)
             .ok_or_else(|| SchemeErr::MaError(format!("bad path command: {command}")))?;
+
+        // The identity subtree is host-owned: expose the DID but never let
+        // profile data shadow or overwrite it.
+        if path == "my/identity" || path.starts_with("my/identity/") {
+            return eval_identity_path(&self.our_did, &path, &op);
+        }
 
         match op {
             DotOp::Get => {
@@ -382,5 +408,63 @@ impl SchemeCtx for HostCtx {
             outbox.send(&msg).await.map_err(|e| e.to_string())?;
             Ok(msg_id)
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::eval_identity_path;
+    use ma_zscheme::{DotOp, SchemeErr, SchemeVal};
+
+    #[test]
+    fn identity_did_comes_from_the_host() {
+        let value =
+            eval_identity_path("did:ma:abc", "my/identity/did", &DotOp::Get).expect("identity did");
+        assert!(matches!(value, SchemeVal::Str(did) if did == "did:ma:abc"));
+    }
+
+    #[test]
+    fn identity_root_lists_the_did() {
+        let value =
+            eval_identity_path("did:ma:abc", "my/identity", &DotOp::Get).expect("identity root");
+        let SchemeVal::List(items) = value else {
+            panic!("expected a list, got {value:?}");
+        };
+        assert_eq!(items.len(), 1);
+        assert!(matches!(&items[0], SchemeVal::Str(key) if key == ".my.identity.did"));
+    }
+
+    #[test]
+    fn identity_subtree_is_read_only() {
+        let ops = [
+            DotOp::Set("did:ma:other".to_string()),
+            DotOp::Delete,
+            DotOp::Meta {
+                verb: "flush".to_string(),
+                args: String::new(),
+            },
+        ];
+        for op in &ops {
+            let error = eval_identity_path("did:ma:abc", "my/identity/did", op)
+                .expect_err("write must be refused");
+            assert!(
+                matches!(&error, SchemeErr::MaError(message) if message.contains("read-only")),
+                "{error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn unknown_identity_key_has_no_value() {
+        let error = eval_identity_path("did:ma:abc", "my/identity/name", &DotOp::Get)
+            .expect_err("unknown key");
+        assert!(
+            matches!(
+                &error,
+                SchemeErr::MaError(message)
+                    if message.contains("no value at .my.identity.name")
+            ),
+            "{error:?}"
+        );
     }
 }
