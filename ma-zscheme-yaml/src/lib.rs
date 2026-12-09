@@ -1,7 +1,7 @@
 //! YAML/file-backed [`DotRegistry`] for ma-zscheme.
 //!
 //! `SchemeConfig` stores dot-path key-value pairs in a YAML file under
-//! `$XDG_CONFIG_HOME/ma/zscheme-my.yaml`. It is the default persistent backend
+//! `$XDG_CONFIG_HOME/ma/<slug>.my.yaml`. It is the default persistent backend
 //! for the `zscheme` CLI's local `.my.*` profile data.
 //!
 //! The file mirrors the path tree as nested YAML mappings, so
@@ -19,7 +19,7 @@
 //! use ma_zscheme_yaml::SchemeConfig;
 //! use ma_zscheme::DotRegistry;
 //!
-//! let path = SchemeConfig::default_path().unwrap();
+//! let path = SchemeConfig::default_path("zscheme").unwrap();
 //! let mut cfg = SchemeConfig::load(&path);
 //! cfg.set("my/aliases/sky", "did:ma:abc");
 //! cfg.persist().unwrap();
@@ -135,15 +135,16 @@ impl SchemeConfig {
         Ok(Value::Mapping(root))
     }
 
-    /// Return the default data file path: `$XDG_CONFIG_HOME/ma/zscheme-my.yaml`.
+    /// Return the default data file path for `slug`:
+    /// `$XDG_CONFIG_HOME/ma/<slug>.my.yaml`.
     ///
     /// # Errors
     ///
     /// Returns `Err` if the home/config directory cannot be determined.
-    pub fn default_path() -> anyhow::Result<PathBuf> {
+    pub fn default_path(slug: &str) -> anyhow::Result<PathBuf> {
         let base = directories::BaseDirs::new()
             .ok_or_else(|| anyhow::anyhow!("cannot determine home directory"))?;
-        Ok(base.config_dir().join("ma").join("zscheme-my.yaml"))
+        Ok(base.config_dir().join("ma").join(format!("{slug}.my.yaml")))
     }
 
     /// Get a value at `path` (leading `.` or `/` optional).
@@ -511,9 +512,9 @@ mod tests {
 
     #[test]
     fn default_path_names_the_my_profile_file() {
-        let path = SchemeConfig::default_path().expect("default path");
+        let path = SchemeConfig::default_path("zscheme").expect("default path");
         assert!(
-            path.to_string_lossy().ends_with("zscheme-my.yaml"),
+            path.to_string_lossy().ends_with("zscheme.my.yaml"),
             "unexpected data path: {}",
             path.display()
         );
@@ -522,7 +523,7 @@ mod tests {
     #[test]
     fn persist_creates_the_file_and_round_trips() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("zscheme-my.yaml");
+        let path = dir.path().join("zscheme.my.yaml");
 
         let mut cfg = SchemeConfig::load(&path);
         assert!(!path.exists());
@@ -540,7 +541,7 @@ mod tests {
     #[test]
     fn persist_applies_deletes() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("zscheme-my.yaml");
+        let path = dir.path().join("zscheme.my.yaml");
         std::fs::write(&path, "my/aliases/Fiona: did:ma:abc\nmy/i18n: nb\n").unwrap();
 
         let mut cfg = SchemeConfig::load(&path);
@@ -560,7 +561,7 @@ mod tests {
     #[test]
     fn load_accepts_a_nested_tree() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("zscheme-my.yaml");
+        let path = dir.path().join("zscheme.my.yaml");
         std::fs::write(
             &path,
             "my:\n  aliases:\n    Fiona: did:ma:fiona\n  inbox:\n    0:\n      content: heisan\n",
@@ -578,7 +579,7 @@ mod tests {
     #[test]
     fn save_writes_a_nested_tree() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("zscheme-my.yaml");
+        let path = dir.path().join("zscheme.my.yaml");
 
         let mut cfg = SchemeConfig::new();
         cfg.set(".my.aliases.Fiona", "did:ma:fiona");
@@ -606,7 +607,7 @@ mod tests {
     #[test]
     fn save_reports_leaf_parent_conflicts() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("zscheme-my.yaml");
+        let path = dir.path().join("zscheme.my.yaml");
 
         let mut cfg = SchemeConfig::new();
         cfg.set(".my.config", "leaf");
@@ -618,7 +619,7 @@ mod tests {
     #[test]
     fn multiline_values_round_trip() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("zscheme-my.yaml");
+        let path = dir.path().join("zscheme.my.yaml");
 
         let mut cfg = SchemeConfig::new();
         cfg.set(
