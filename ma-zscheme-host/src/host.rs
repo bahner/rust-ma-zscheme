@@ -99,20 +99,10 @@ impl HostCtx {
             .map_err(|error| SchemeErr::MaError(format!("cannot save config: {error}")))
     }
 
-    fn sender_url(&self, fragment: &str) -> Result<String, String> {
-        let did = Did::try_from(self.our_did.as_str()).map_err(|error| error.to_string())?;
-        did.with_fragment(fragment)
-            .map(|url| url.id())
-            .map_err(|error| error.to_string())
-    }
-
-    /// Build a `SigningKey` and return it together with the sender DID-URL.
-    fn build_signing_key(&self, fragment: &str) -> Result<(String, SigningKey), String> {
-        let sender = self.sender_url(fragment)?;
-        let signing_did = Did::try_from(sender.as_str()).map_err(|error| error.to_string())?;
-        let signing_key = SigningKey::from_private_key_bytes(signing_did, self.signing_key_bytes)
-            .map_err(|error| error.to_string())?;
-        Ok((sender, signing_key))
+    /// A bare DID is the whole identity. Outbound messages are never
+    /// qualified with a fragment just to name their sender.
+    fn identity_signing_key(&self) -> Result<(String, SigningKey), String> {
+        bare_identity_signing_key(&self.our_did, self.signing_key_bytes)
     }
 
     /// Send an actor message to `target#verb(args)` and await the reply.
@@ -179,6 +169,24 @@ fn eval_identity_path(our_did: &str, path: &str, op: &DotOp) -> Result<SchemeVal
             ".{display} is read-only: identity is owned by the host"
         ))),
     }
+}
+
+/// Build the identity signing key from the bare DID.
+///
+/// A bare DID is the whole identity; outbound messages must never mint a
+/// fragment merely to name their sender.
+fn bare_identity_signing_key(
+    our_did: &str,
+    signing_key_bytes: [u8; 32],
+) -> Result<(String, SigningKey), String> {
+    let sender = our_did.to_string();
+    let signing_did = Did::try_from(sender.as_str()).map_err(|error| error.to_string())?;
+    if !signing_did.is_bare() {
+        return Err("host identity DID must be bare".to_string());
+    }
+    let signing_key = SigningKey::from_private_key_bytes(signing_did, signing_key_bytes)
+        .map_err(|error| error.to_string())?;
+    Ok((sender, signing_key))
 }
 
 impl SchemeCtx for HostCtx {
@@ -354,7 +362,7 @@ impl SchemeCtx for HostCtx {
         if let Err(error) = Did::validate_url(target) {
             return Box::pin(futures::future::ready(Err(error.to_string())));
         }
-        let (sender, signing_key) = match self.build_signing_key("inbox") {
+        let (sender, signing_key) = match self.identity_signing_key() {
             Ok(pair) => pair,
             Err(e) => return Box::pin(futures::future::ready(Err(e))),
         };
@@ -386,7 +394,7 @@ impl SchemeCtx for HostCtx {
         if let Err(error) = Did::validate_url(target) {
             return Box::pin(futures::future::ready(Err(error.to_string())));
         }
-        let (sender, signing_key) = match self.build_signing_key("inbox") {
+        let (sender, signing_key) = match self.identity_signing_key() {
             Ok(pair) => pair,
             Err(e) => return Box::pin(futures::future::ready(Err(e))),
         };
@@ -413,8 +421,18 @@ impl SchemeCtx for HostCtx {
 
 #[cfg(test)]
 mod tests {
-    use super::eval_identity_path;
+    use super::{bare_identity_signing_key, eval_identity_path};
     use ma_zscheme::{DotOp, SchemeErr, SchemeVal};
+
+    #[test]
+    fn outbound_signing_identity_is_the_bare_did() {
+        let ipns = ma_core::ipns_from_secret([7; 32]).expect("ipns identity");
+        let did = format!("did:ma:{ipns}");
+        let (sender, _key) = bare_identity_signing_key(&did, [9; 32]).expect("signing key");
+        assert_eq!(sender, did);
+        assert!(!sender.contains('#'));
+        assert!(bare_identity_signing_key(&format!("{did}#inbox"), [9; 32]).is_err());
+    }
 
     #[test]
     fn identity_did_comes_from_the_host() {

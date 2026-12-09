@@ -100,6 +100,9 @@ Inside Scheme parentheses, source uses hash-dot syntax exclusively for local pat
   whole `.my.identity.*` subtree is host-owned and read-only; it must never be
   written through to the profile registry, so shared zscheme libraries can read
   the local DID on every host without a separate sandbox escape.
+- Outbound actor and text messages use that bare DID as `from`. A fragment
+  names a real entity or service target, never the sender; do not mint `#inbox`
+  or any other fragment merely to qualify the identity.
 - IPNS name resolution belongs in `ma_core::IpfsGatewayResolver`; hosts call it instead of implementing gateway selection or response parsing themselves.
 
 ## Multi-repository development
