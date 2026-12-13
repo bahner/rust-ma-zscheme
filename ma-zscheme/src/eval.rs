@@ -1842,11 +1842,33 @@ fn epoch(args: &[SchemeVal], ctx: &Ctx) -> Result<SchemeVal, SchemeErr> {
 
 fn cbor_encode(args: &[SchemeVal]) -> Result<SchemeVal, SchemeErr> {
     arity("cbor-encode", args, 1)?;
-    let value = crate::cbor::value_to_cbor(&args[0]);
+    let value = strict_cbor_value(&args[0])?;
     let mut bytes = Vec::new();
     ciborium::ser::into_writer(&value, &mut bytes)
         .map_err(|e| SchemeErr::Runtime(format!("cbor-encode: {e}")))?;
     Ok(SchemeVal::Bytes(bytes))
+}
+
+fn strict_cbor_value(value: &SchemeVal) -> Result<ciborium::Value, SchemeErr> {
+    match value {
+        SchemeVal::Builtin(_) | SchemeVal::Lambda { .. } => Err(SchemeErr::Runtime(
+            "cbor-encode: cannot encode a procedure".to_string(),
+        )),
+        SchemeVal::MaPath(_) | SchemeVal::MaActor(_) => Err(SchemeErr::Runtime(
+            "cbor-encode: cannot encode a reference literal".to_string(),
+        )),
+        SchemeVal::List(items) => items
+            .iter()
+            .map(strict_cbor_value)
+            .collect::<Result<Vec<_>, _>>()
+            .map(ciborium::Value::Array),
+        SchemeVal::Map(map) => map
+            .iter()
+            .map(|(key, item)| Ok((ciborium::Value::Text(key.clone()), strict_cbor_value(item)?)))
+            .collect::<Result<Vec<_>, SchemeErr>>()
+            .map(ciborium::Value::Map),
+        other => Ok(crate::cbor::value_to_cbor(other)),
+    }
 }
 
 fn cbor_decode(args: &[SchemeVal]) -> Result<SchemeVal, SchemeErr> {
@@ -3087,6 +3109,11 @@ mod tests {
             }
             other => panic!("expected a list, got {}", other.display()),
         }
+    }
+
+    #[test]
+    fn cbor_encode_rejects_procedures() {
+        assert!(run_with_ctx("(cbor-encode (lambda (x) x))", Rc::new(TestCtx::default())).is_err());
     }
 
     #[test]
