@@ -2,5 +2,8 @@
 members = ["ma-zscheme", "ma-zscheme-host", "ma-zscheme-yaml", "ma-zscheme-ipfs"]
 resolver = "2"
 
+[workspace.dependencies]
+ma-zscheme = { version = "0.8.0", path = "ma-zscheme" }
+
 [workspace.metadata.release]
 publish = false

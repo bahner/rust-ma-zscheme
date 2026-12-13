@@ -107,16 +107,22 @@ Inside Scheme parentheses, source uses hash-dot syntax exclusively for local pat
 
 ## Multi-repository development
 
-All dependencies, including between crates in this workspace, are published
-semver dependencies from crates.io. Never commit path dependencies: a local
-path makes it ambiguous which version was tested, and CI would build against
-unpublished code.
+Intra-workspace dependencies use Cargo's standard `path` + `version` form,
+declared once in `[workspace.dependencies]` and inherited with
+`ma-zscheme = { workspace = true }`. Locally and in CI, Cargo builds the
+sibling source from this workspace; `cargo publish` removes the `path` and
+publishes the semver requirement. Never declare a workspace member as a
+registry-only requirement: that makes single-crate targets such as
+`cargo test -p ma-zscheme` unresolvable until the sibling version is on
+crates.io, and it tests the published crate instead of the code under edit.
 
-Release in dependency order: publish `ma-zscheme` before updating
-`ma-zscheme-host`, `ma-zscheme-yaml`, or `ma-zscheme-ipfs` to require the new
-version. To validate unreleased cross-crate changes locally, use a temporary
-Cargo `--config patch.crates-io.<crate>.path=...` override; leave `Cargo.toml`
-and `Cargo.lock` on registry sources.
+Release in dependency order: publish `ma-zscheme` before publishing
+`ma-zscheme-host`, `ma-zscheme-yaml`, or `ma-zscheme-ipfs`. `cargo publish`
+verifies the package against the registry with the `path` removed, so it fails
+if the required sibling version is missing. Use `cargo publish --dry-run` to
+check packaging before the real publish. Do not add local path overrides or
+`--config patch.crates-io...` workarounds to the Makefiles or committed
+configuration.
 
 CI tests only the crate named by a release tag (`<crate>-vX.Y.Z`). Branch and
 pull-request runs test the workspace. A tag that does not name a crate fails
