@@ -1,6 +1,6 @@
 [package]
 name = "ma-zscheme-yaml"
-version = "0.6.5"
+version = "0.6.6"
 edition = "2021"
 rust-version = "1.82"
 description = "YAML/file-backed DotRegistry for ma-zscheme"
@@ -10,7 +10,7 @@ keywords = ["scheme", "config", "yaml", "actor"]
 
 [dependencies]
 anyhow = "1"
-ma-zscheme = "0.7.4"
+ma-zscheme = "0.8.0"
 directories = "5"
 serde = { version = "1", features = ["derive"] }
 yaml_serde = "0.10"

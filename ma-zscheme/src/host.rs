@@ -55,6 +55,18 @@ pub trait SchemeCtx {
         sender: oneshot::Sender<Result<SchemeVal, String>>,
     );
 
+    /// Return the host's wall clock as Unix seconds.
+    ///
+    /// Intents and other expiring statements need an absolute time. Hosts MUST
+    /// use a real wall clock, never a monotonic counter or a fixed value.
+    ///
+    /// # Errors
+    ///
+    /// Returns `Err` when the host has no usable wall clock.
+    fn epoch(&self) -> Result<i64, String> {
+        Err("wall-clock time is not supported by this host".to_string())
+    }
+
     /// Fill `len` bytes from the host's cryptographically secure random source.
     ///
     /// # Errors

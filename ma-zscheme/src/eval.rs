@@ -684,6 +684,7 @@ fn is_builtin(name: &str) -> bool {
             | "map->alist"
             | "alist->map"
             | "string?"
+            | "bytes?"
             | "number?"
             | "boolean?"
             | "procedure?"
@@ -725,6 +726,9 @@ fn is_builtin(name: &str) -> bool {
             | "actor-send"
             | "msg-send"
             | "random"
+            | "epoch"
+            | "cbor-encode"
+            | "cbor-decode"
             | "ok?"
             | "err?"
             | "ok-reply?"
@@ -1421,6 +1425,10 @@ fn apply_builtin(
                 arity("string?", &args, 1)?;
                 Ok(SchemeVal::Bool(matches!(&args[0], SchemeVal::Str(_))))
             }
+            "bytes?" => {
+                arity("bytes?", &args, 1)?;
+                Ok(SchemeVal::Bool(matches!(&args[0], SchemeVal::Bytes(_))))
+            }
             "number?" => {
                 arity("number?", &args, 1)?;
                 Ok(SchemeVal::Bool(matches!(
@@ -1726,6 +1734,9 @@ fn apply_builtin(
                 }
             }
             "random" => random(&args, &ctx),
+            "epoch" => epoch(&args, &ctx),
+            "cbor-encode" => cbor_encode(&args),
+            "cbor-decode" => cbor_decode(&args),
             // ── Reply tuple helpers ────────────────────────────────────────
             "ok?" => {
                 arity("ok?", &args, 1)?;
@@ -1823,6 +1834,32 @@ fn apply_builtin(
 }
 
 // ── Helper utilities ───────────────────────────────────────────────────────
+
+fn epoch(args: &[SchemeVal], ctx: &Ctx) -> Result<SchemeVal, SchemeErr> {
+    arity("epoch", args, 0)?;
+    ctx.epoch().map(SchemeVal::Int).map_err(SchemeErr::MaError)
+}
+
+fn cbor_encode(args: &[SchemeVal]) -> Result<SchemeVal, SchemeErr> {
+    arity("cbor-encode", args, 1)?;
+    let value = crate::cbor::value_to_cbor(&args[0]);
+    let mut bytes = Vec::new();
+    ciborium::ser::into_writer(&value, &mut bytes)
+        .map_err(|e| SchemeErr::Runtime(format!("cbor-encode: {e}")))?;
+    Ok(SchemeVal::Bytes(bytes))
+}
+
+fn cbor_decode(args: &[SchemeVal]) -> Result<SchemeVal, SchemeErr> {
+    arity("cbor-decode", args, 1)?;
+    let SchemeVal::Bytes(bytes) = &args[0] else {
+        return Err(SchemeErr::Runtime(
+            "cbor-decode: expected a byte string".to_string(),
+        ));
+    };
+    let value: ciborium::Value = ciborium::de::from_reader(bytes.as_slice())
+        .map_err(|e| SchemeErr::Runtime(format!("cbor-decode: {e}")))?;
+    Ok(crate::cbor::value_from_cbor(&value))
+}
 
 fn random(args: &[SchemeVal], ctx: &Ctx) -> Result<SchemeVal, SchemeErr> {
     if args.len() > 1 {
@@ -2189,6 +2226,7 @@ mod tests {
         fetch_source: RefCell<Option<String>>,
         resolved_ipns_paths: RefCell<Vec<String>>,
         random_bytes: RefCell<Option<Result<Vec<u8>, String>>>,
+        epoch_value: RefCell<Option<Result<i64, String>>>,
         sign_result: RefCell<Option<Result<Vec<u8>, String>>>,
         verify_result: RefCell<Option<Result<crate::host::VerifiedCose, String>>>,
     }
@@ -2213,6 +2251,12 @@ mod tests {
                 .borrow_mut()
                 .take()
                 .unwrap_or_else(|| Err("no random bytes in tests".to_string()))
+        }
+        fn epoch(&self) -> Result<i64, String> {
+            self.epoch_value
+                .borrow_mut()
+                .take()
+                .unwrap_or_else(|| Err("no clock in tests".to_string()))
         }
         fn sign<'a>(
             &'a self,
@@ -3009,6 +3053,49 @@ mod tests {
 
         assert!(matches!(run(r#"(ok-val '(:ok "done"))"#), SchemeVal::Str(s) if s == "done"));
         assert!(matches!(run(r#"(err-msg '(:error "bad"))"#), SchemeVal::Str(s) if s == "bad"));
+    }
+
+    #[test]
+    fn epoch_returns_the_host_wall_clock() {
+        let test_ctx = Rc::new(TestCtx::default());
+        test_ctx.epoch_value.replace(Some(Ok(1_765_000_000)));
+
+        assert!(matches!(
+            run_with_ctx("(epoch)", test_ctx),
+            Ok(SchemeVal::Int(1_765_000_000))
+        ));
+    }
+
+    #[test]
+    fn epoch_propagates_host_failure() {
+        let test_ctx = Rc::new(TestCtx::default());
+        test_ctx
+            .epoch_value
+            .replace(Some(Err("no clock".to_string())));
+
+        assert!(run_with_ctx("(epoch)", test_ctx).is_err());
+    }
+
+    #[test]
+    fn cbor_round_trips_supported_values() {
+        match run(r#"(cbor-decode (cbor-encode (list "a" 1 #t)))"#) {
+            SchemeVal::List(items) => {
+                assert_eq!(items.len(), 3);
+                assert!(matches!(&items[0], SchemeVal::Str(value) if value == "a"));
+                assert!(matches!(&items[1], SchemeVal::Int(1)));
+                assert!(matches!(&items[2], SchemeVal::Bool(true)));
+            }
+            other => panic!("expected a list, got {}", other.display()),
+        }
+    }
+
+    #[test]
+    fn bytes_predicate_distinguishes_byte_strings() {
+        assert!(matches!(
+            run(r#"(bytes? (cbor-encode "x"))"#),
+            SchemeVal::Bool(true)
+        ));
+        assert!(matches!(run(r#"(bytes? "x")"#), SchemeVal::Bool(false)));
     }
 
     #[test]

@@ -192,6 +192,13 @@ fn bare_identity_signing_key(
 impl SchemeCtx for HostCtx {
     // ── Sync ─────────────────────────────────────────────────────────────
 
+    fn epoch(&self) -> Result<i64, String> {
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|elapsed| i64::try_from(elapsed.as_secs()).unwrap_or(i64::MAX))
+            .map_err(|e| format!("system clock is before the Unix epoch: {e}"))
+    }
+
     fn eval_dot(&self, command: &str) -> Result<SchemeVal, SchemeErr> {
         let (path, op) = parse_dot_command(command)
             .ok_or_else(|| SchemeErr::MaError(format!("bad path command: {command}")))?;
